@@ -16,6 +16,17 @@ FROM nvcr.io/nvidia/cuda:${CUDA_TAG}
 #   Read: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
 #   Question: why do we NOT run `nvidia-ctk runtime configure` here? (Hint: k3s docs, NVIDIA runtime auto-detection.)
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl gnupg2 && \
+    curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
+        | gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg && \
+    curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+        | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+        > /etc/apt/sources.list.d/nvidia-container-toolkit.list && \
+    apt-get update && \
+    apt-get install -y nvidia-container-toolkit && \
+    rm -rf /var/lib/apt/lists/*
+
 # TODO 2: copy the k3s filesystem from stage 1 into this image.
 #   Hint: COPY --from=k3s ... ; the k3d guide copies / and /bin separately. Why might copying /bin over Ubuntu's be risky?
 
