@@ -1,0 +1,23 @@
+# k3d node image with NVIDIA GPU support. Fill in the TODOs, then ask for review.
+# Why: each k3d node is a container running its own containerd. Docker Desktop's
+# toolkit gets the GPU into the node container; this image's toolkit gets it from
+# the node into your pods.
+
+ARG K3S_TAG=v1.35.5-k3s1
+ARG CUDA_TAG=12.6.3-base-ubuntu24.04
+
+# Stage 1: the official k3s image (Alpine-like, tiny, no apt).
+FROM rancher/k3s:${K3S_TAG} AS k3s
+
+# Stage 2: an Ubuntu CUDA base, because the NVIDIA toolkit has no Alpine package.
+FROM nvcr.io/nvidia/cuda:${CUDA_TAG}
+
+# TODO 1: install nvidia-container-toolkit from NVIDIA's apt repo.
+#   Read: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+#   Question: why do we NOT run `nvidia-ctk runtime configure` here? (Hint: k3s docs, NVIDIA runtime auto-detection.)
+
+# TODO 2: copy the k3s filesystem from stage 1 into this image.
+#   Hint: COPY --from=k3s ... ; the k3d guide copies / and /bin separately. Why might copying /bin over Ubuntu's be risky?
+
+# TODO 3: set the same VOLUME, ENV (PATH, CRI_CONFIG_FILE) and ENTRYPOINT/CMD the k3s image uses.
+#   Find them with: docker image inspect rancher/k3s:v1.35.5-k3s1
