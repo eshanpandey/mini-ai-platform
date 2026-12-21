@@ -34,3 +34,38 @@ resource "terraform_data" "cluster" {
 #    repository https://nvidia.github.io/k8s-device-plugin, chart nvidia-device-plugin,
 #    version 0.20.2, namespace kube-system, depends_on the cluster,
 #    and set runtimeClassName = "nvidia" (use the `set = [{ name = ..., value = ... }]` list).
+
+provider "helm" {
+  kubernetes = {
+    config_path    = "~/.kube/config"
+    config_context = "k3d-${var.cluster_name}"
+  }
+}
+
+# The chart only schedules on nodes labelled as having an NVIDIA GPU. Normally Node Feature
+# Discovery (NFD) or GPU Feature Discovery sets these labels; on a one-node lab we set it ourselves.
+resource "terraform_data" "gpu_label" {
+  input = "k3d-${var.cluster_name}-server-0"
+  # Re-label whenever the cluster is replaced; otherwise Terraform thinks the label still exists.
+  triggers_replace = [terraform_data.cluster.id]
+  provisioner "local-exec" {
+    command = "kubectl --context k3d-${var.cluster_name} label node ${self.input} nvidia.com/gpu.present=true --overwrite"
+  }
+  depends_on = [terraform_data.cluster]
+}
+
+# The device plugin is a DaemonSet: one pod per node that finds GPUs via NVML
+# and advertises them to kubelet as the extended resource nvidia.com/gpu.
+resource "helm_release" "nvidia_device_plugin" {
+  name             = "nvidia-device-plugin"
+  repository       = "https://nvidia.github.io/k8s-device-plugin"
+  chart            = "nvidia-device-plugin"
+  version          = "0.20.2"
+  namespace        = "nvidia-device-plugin"
+  create_namespace = true
+
+  # k3s created RuntimeClass "nvidia"; without it the plugin pod runs under plain runc and sees no GPU.
+  set = [{ name = "runtimeClassName", value = "nvidia" }]
+
+  depends_on = [terraform_data.gpu_label]
+}

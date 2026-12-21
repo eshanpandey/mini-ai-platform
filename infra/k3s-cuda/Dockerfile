@@ -27,16 +27,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     apt-get install -y nvidia-container-toolkit && \
     rm -rf /var/lib/apt/lists/*
 
+# Use CDI mode: the runtime injects GPU devices/libs from /etc/cdi/nvidia.yaml,
+# which the entrypoint generates at container start (driver is mounted at runtime).
+RUN nvidia-ctk config --in-place --set nvidia-container-runtime.mode=cdi
+
 # TODO 2: copy the k3s filesystem from stage 1 into this image.
 #   Hint: COPY --from=k3s ... ; the k3d guide copies / and /bin separately. Why might copying /bin over Ubuntu's be risky?
 
 ENV PATH="/var/lib/rancher/k3s/data/cni:$PATH:/bin/aux"
 ENV CRI_CONFIG_FILE=/var/lib/rancher/k3s/agent/etc/crictl.yaml
 VOLUME /var/lib/kubelet /var/lib/rancher/k3s /var/lib/cni /var/log
-ENTRYPOINT ["/bin/k3s"]
+ENTRYPOINT ["/usr/local/bin/k3s-gpu-entrypoint.sh"]
 CMD ["agent"]
 
 COPY --from=k3s /bin /bin
 COPY --from=k3s / / --exclude=/bin
+# Wrapper entrypoint (after the k3s copies so they can't overwrite it).
+COPY --chmod=755 entrypoint.sh /usr/local/bin/k3s-gpu-entrypoint.sh
 # TODO 3: set the same VOLUME, ENV (PATH, CRI_CONFIG_FILE) and ENTRYPOINT/CMD the k3s image uses.
 #   Find them with: docker image inspect rancher/k3s:v1.35.5-k3s1
