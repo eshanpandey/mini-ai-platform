@@ -12,3 +12,4 @@ Learning project: Eshan builds a self-hosted RAG + LLM serving stack on a local 
 - Token-frugal: short replies, no file dumps, read files with offsets or grep, never paste large logs; summarize them.
 - Hardware: GTX 1650 Ti, 4 GB VRAM, Windows 11 + Docker Desktop (WSL2). Models must be Q4 GGUF, 1-3B.
 - Eshan already knows Go, Kubernetes (GKE), Docker, GCP, Postgres, Redis, some Terraform, RAG retrieval (AlloyDB + embeddings). Skip basics of those.
+- Push every commit to GitHub (`origin main`) as you go (Eshan, 2026-12-21).
