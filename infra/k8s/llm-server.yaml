@@ -1,0 +1,70 @@
+# llama.cpp server on the GPU. Fill the TODOs, then apply.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-cache
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path   # k3s built-in: a folder on the node
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-server
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # only one GPU: the old pod must release it before the new one starts
+  selector:
+    matchLabels: { app: llm-server }
+  template:
+    metadata:
+      labels: { app: llm-server }
+    spec:
+      runtimeClassName: nvidia
+      containers:
+        - name: llama
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda
+          env:
+            - name: LLAMA_CACHE        # where -hf downloads go, so restarts don't re-download
+              value: /models
+          args:
+            - "-hf"
+            - "Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8080"
+            - "--metrics"              # Prometheus endpoint at /metrics (part 5)
+            # TODO 1: offload all layers to the GPU. Flag: -ngl <number>. Qwen2.5-1.5B has 28 layers; 99 means "all".
+            # TODO 2: context size -c. Start with 4096. Use your KV-cache math to check it fits.
+            # TODO 3: --parallel. Start with 2. What does each slot's context become?
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            limits:
+              # TODO 4: ask the scheduler for the GPU (the resource the device plugin advertises).
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: model-cache
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-server
+spec:
+  selector: { app: llm-server }
+  ports:
+    - port: 8080
+      targetPort: 8080
