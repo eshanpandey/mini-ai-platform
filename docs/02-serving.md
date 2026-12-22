@@ -18,3 +18,9 @@ Exercise: how much KV cache would a 32k context take with `--parallel 4`? Would 
 2. Apply it: `kubectl --context k3d-ai apply -f infra/k8s/llm-server.yaml`
 3. Watch the model download and load: `kubectl --context k3d-ai logs -f deploy/llm-server`
 4. Test it: `kubectl --context k3d-ai port-forward svc/llm-server 8080:8080`, then open http://localhost:8080 (llama.cpp has a built-in chat UI).
+
+## Status 2026-12-22 (resume here)
+- Pod runs and serves on 8080, but `ggml_cuda_init: failed to initialize CUDA: named symbol not found`, so it runs on the CPU.
+- Found: the CDI spec maps libcuda.so.1 straight to the driver store copy. Real WSL uses a small shim at /usr/lib/wsl/lib/libcuda.so.1 (in the node: /usr/lib/x86_64-linux-gnu/libcuda.so.1, 188 KB). I hand-patched the node spec to mount the shim and put /usr/lib/wsl/lib first in update-ldcache. The shim is now picked, but CUDA still fails. Next: test the llama.cpp image directly with `docker run --gpus all` to split "image vs our CDI setup"; check the CUDA compat lib in /usr/local/cuda-12.8/compat.
+- The hand patch is drift and is not in the hook yet.
+- Blocked 2026-12-22: C: drive full (Docker images on C:).

@@ -39,9 +39,12 @@ spec:
             - "--port"
             - "8080"
             - "--metrics"              # Prometheus endpoint at /metrics (part 5)
-            # TODO 1: offload all layers to the GPU. Flag: -ngl <number>. Qwen2.5-1.5B has 28 layers; 99 means "all".
-            # TODO 2: context size -c. Start with 4096. Use your KV-cache math to check it fits.
-            # TODO 3: --parallel. Start with 2. What does each slot's context become?
+            - "-ngl"
+            - "99"
+            - "-c"
+            - "4096"
+            - "--parallel"
+            - "2"
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -50,7 +53,7 @@ spec:
             periodSeconds: 5
           resources:
             limits:
-              # TODO 4: ask the scheduler for the GPU (the resource the device plugin advertises).
+             nvidia.com/gpu: 1
           volumeMounts:
             - name: models
               mountPath: /models
