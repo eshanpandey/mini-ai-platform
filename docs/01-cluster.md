@@ -25,5 +25,5 @@ Done when `kubectl describe node` shows `nvidia.com/gpu: 1` allocatable and the 
 ## Status 2026-12-21 (resume here)
 - Working by hand: node image, Terraform cluster, GPU node label, device plugin via Helm, test pod printed the 1650 Ti.
 - WSL2 fix needed: NVML "Not Supported" until the node used CDI mode with a generated `/etc/cdi/nvidia.yaml` plus a `libdxcore.so` mount.
-- Open bug: `infra/k3s-cuda/entrypoint.sh` never runs, because k3d replaces the image ENTRYPOINT with `/bin/k3d-entrypoint.sh`. Fix: install the script as `/bin/k3d-entrypoint-gpu.sh` (k3d runs `/bin/k3d-entrypoint-*.sh` hooks before k3s) and drop the `exec /bin/k3s`. Then `terraform apply` and check `nvidia.com/gpu: 1` from scratch.
+- Fixed 2026-12-22: the CDI setup runs as the k3d hook `/bin/k3d-entrypoint-gpu.sh`. A fresh `terraform apply` gives `nvidia.com/gpu: 1` and the test pod sees the GPU. Part 1 done.
 - Cluster destroyed with `terraform destroy`. Image `k3s-cuda:v1.35.5` kept.

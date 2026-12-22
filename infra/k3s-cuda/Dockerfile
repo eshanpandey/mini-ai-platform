@@ -37,12 +37,13 @@ RUN nvidia-ctk config --in-place --set nvidia-container-runtime.mode=cdi
 ENV PATH="/var/lib/rancher/k3s/data/cni:$PATH:/bin/aux"
 ENV CRI_CONFIG_FILE=/var/lib/rancher/k3s/agent/etc/crictl.yaml
 VOLUME /var/lib/kubelet /var/lib/rancher/k3s /var/lib/cni /var/log
-ENTRYPOINT ["/usr/local/bin/k3s-gpu-entrypoint.sh"]
+ENTRYPOINT ["/bin/k3s"]
 CMD ["agent"]
 
 COPY --from=k3s /bin /bin
 COPY --from=k3s / / --exclude=/bin
-# Wrapper entrypoint (after the k3s copies so they can't overwrite it).
-COPY --chmod=755 entrypoint.sh /usr/local/bin/k3s-gpu-entrypoint.sh
+# k3d replaces ENTRYPOINT with its own /bin/k3d-entrypoint.sh, which runs every
+# /bin/k3d-entrypoint-*.sh hook before starting k3s. So the GPU setup is a hook.
+COPY --chmod=755 entrypoint.sh /bin/k3d-entrypoint-gpu.sh
 # TODO 3: set the same VOLUME, ENV (PATH, CRI_CONFIG_FILE) and ENTRYPOINT/CMD the k3s image uses.
 #   Find them with: docker image inspect rancher/k3s:v1.35.5-k3s1

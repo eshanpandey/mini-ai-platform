@@ -37,5 +37,3 @@ if [ -e /dev/dxg ] || [ -e /dev/nvidia0 ]; then
     fi
 fi
 
-# Hand over to k3s (PID 1) with the original arguments (default: "agent").
-exec /bin/k3s "$@"
