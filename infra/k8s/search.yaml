@@ -1,0 +1,42 @@
+# Search service: embeds on the CPU (the GPU belongs to llm-server). Build + load first:
+#   docker build -t search:dev search && k3d image import search:dev -c ai
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: search }
+  template:
+    metadata:
+      labels: { app: search }
+    spec:
+      containers:
+        - name: search
+          image: search:dev
+          imagePullPolicy: Never
+          env:
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: pg-auth, key: password } }
+            # libpq reads the password from PGPASSWORD, so it stays out of the URL.
+            - { name: DATABASE_URL, value: "postgresql://search@postgres:5432/search" }
+            - { name: OMP_NUM_THREADS, value: "4" }   # cap ONNX CPU threads
+          ports:
+            - containerPort: 8001
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8001 }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1536Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search
+spec:
+  selector: { app: search }
+  ports:
+    - port: 8001
+      targetPort: 8001

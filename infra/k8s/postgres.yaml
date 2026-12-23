@@ -1,0 +1,52 @@
+# Postgres 17 with pgvector: one database holds the text (for keyword search) and the
+# embeddings (for meaning search), so a hybrid query never has to join two systems.
+#
+# The password lives in a Secret you create once (never committed):
+#   kubectl --context k3d-ai create secret generic pg-auth --from-literal=password=<random>
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet   # stable name + its own volume that survives pod restarts
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17
+          env:
+            - { name: POSTGRES_DB, value: search }
+            - { name: POSTGRES_USER, value: search }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: pg-auth, key: password } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "search", "-d", "search"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources: { requests: { storage: 5Gi } }

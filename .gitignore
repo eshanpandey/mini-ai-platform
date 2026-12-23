@@ -2,3 +2,6 @@
 *.tfstate
 *.tfstate.backup
 *.stackdump
+__pycache__/
+.pytest_cache/
+pf.pid
