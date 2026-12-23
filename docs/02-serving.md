@@ -19,7 +19,13 @@ Exercise: how much KV cache would a 32k context take with `--parallel 4`? Would 
 3. Watch the model download and load: `kubectl --context k3d-ai logs -f deploy/llm-server`
 4. Test it: `kubectl --context k3d-ai port-forward svc/llm-server 8080:8080`, then open http://localhost:8080 (llama.cpp has a built-in chat UI).
 
-## Status 2026-12-22 (resume here)
+## Status 2026-12-23: working on the GPU
+- Cause of `failed to initialize CUDA: named symbol not found`: this Docker Desktop version (engine 25.0.3, older than 4.31.1) mounts only part of the NVIDIA driver folder into containers. Newer drivers (555+) also need `libnvdxgdmal.so.1`, so CUDA fails. Same error under plain `docker run --gpus all`, so it was never our CDI setup.
+- Fix: Terraform mounts the whole driver folder (`C:\Windows\System32\DriverStore\FileRepository\nvami.inf_amd64_*`) into the k3d node (`var.nvidia_driver_dir`). After a driver update, set that variable to the new folder name. Upgrading Docker Desktop would also fix it.
+- Docker's data disk moved to `D:\Docker\wsl\data` (`wsl --manage docker-desktop-data --move`), so pulls no longer fill C:.
+- Result: model on the GPU (VRAM 0.9 to 2.0 GB). Warm request: time to first token ~0.3 s, ~99 tokens/sec. The very first request took ~70 s: CUDA compiling GPU code for the 1650 Ti on first use; `CUDA_CACHE_PATH` on the volume now keeps it.
+
+## Status 2026-12-22 (superseded)
 - Pod runs and serves on 8080, but `ggml_cuda_init: failed to initialize CUDA: named symbol not found`, so it runs on the CPU.
 - Found: the CDI spec maps libcuda.so.1 straight to the driver store copy. Real WSL uses a small shim at /usr/lib/wsl/lib/libcuda.so.1 (in the node: /usr/lib/x86_64-linux-gnu/libcuda.so.1, 188 KB). I hand-patched the node spec to mount the shim and put /usr/lib/wsl/lib first in update-ldcache. The shim is now picked, but CUDA still fails. Next: test the llama.cpp image directly with `docker run --gpus all` to split "image vs our CDI setup"; check the CUDA compat lib in /usr/local/cuda-12.8/compat.
 - The hand patch is drift and is not in the hook yet.

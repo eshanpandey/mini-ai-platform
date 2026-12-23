@@ -31,6 +31,13 @@ spec:
           env:
             - name: LLAMA_CACHE        # where -hf downloads go, so restarts don't re-download
               value: /models
+            # The image ships GPU code for newer cards; on the 1650 Ti (Turing) CUDA compiles
+            # it on first use (~70 s, "JIT"). Keep that compiled cache on the volume so
+            # restarts skip it.
+            - name: CUDA_CACHE_PATH
+              value: /models/.nv-cache
+            - name: CUDA_CACHE_MAXSIZE
+              value: "1073741824"
           args:
             - "-hf"
             - "Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M"

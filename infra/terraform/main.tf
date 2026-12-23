@@ -1,4 +1,4 @@
-terraform {
+﻿terraform {
   required_version = ">= 1.6"
   required_providers {
     helm = { source = "hashicorp/helm", version = "~> 3.0" }
@@ -8,16 +8,30 @@ terraform {
 variable "cluster_name" { default = "ai" }
 variable "node_image" { default = "k3s-cuda:v1.35.5" }
 
+variable "nvidia_driver_dir" {
+  description = <<-EOT
+    NVIDIA folder name under C:\Windows\System32\DriverStore\FileRepository.
+    It changes after a driver update. Find it with:
+    Get-ChildItem C:\Windows\System32\DriverStore\FileRepository -Filter nvami.inf_amd64_*  (pick the newest)
+  EOT
+  default     = "nvami.inf_amd64_6c2ea99cbe00fc47"
+}
+
 # k3d has no provider, so Terraform only stores this resource's inputs.
 # It never reads the real cluster: if you delete it with k3d by hand, Terraform won't notice.
 resource "terraform_data" "cluster" {
-  input = { name = var.cluster_name, image = var.node_image }
+  input = { name = var.cluster_name, image = var.node_image, driver_dir = var.nvidia_driver_dir }
 
   # Changing an input replaces the resource: destroy runs, then create runs.
-  triggers_replace = [var.cluster_name, var.node_image]
+  triggers_replace = [var.cluster_name, var.node_image, var.nvidia_driver_dir]
 
+  # Why the extra volume: this Docker Desktop version mounts only some of the NVIDIA
+  # driver files into containers. CUDA needs all of them (e.g. libnvdxgdmal.so.1), or it
+  # fails with "named symbol not found". So we mount the whole driver folder ourselves.
+  # k3d checks the source path exists on Windows and understands the "C:" drive prefix.
+  # No quotes: Terraform runs this through cmd /C, which would pass them through literally.
   provisioner "local-exec" {
-    command = "k3d cluster create ${self.input.name} --image ${self.input.image} --gpus all --wait"
+    command = "k3d cluster create ${self.input.name} --image ${self.input.image} --gpus all --volume C:/Windows/System32/DriverStore/FileRepository/${self.input.driver_dir}:/usr/lib/wsl/drivers/${self.input.driver_dir}:ro@server:0 --wait"
   }
 
   # Destroy-time provisioners may only use self, not variables. Why? Think about when they run.
